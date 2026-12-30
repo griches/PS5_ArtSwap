@@ -1,6 +1,7 @@
 # Art Swap helper (artswapd) - the payload, and the same code for a Mac or Linux host.
 #
-#   make                 build/helper/artswapd.elf  (PS5_PAYLOAD_SDK: the payload SDK)
+#   make                 build/helper/artswapd.elf  (PS5_PAYLOAD_SDK: the payload SDK;
+#                        PS5_PAYLOAD_CRT: a newer crt1.o than its own, from tools/setup-crt.sh)
 #   make host            build/helper-host/artswapd (libcurl; the console's paths under $ARTSWAP_ROOT)
 #
 # Run through helper/tools/build.sh, which finds the SDK (in the VM).
@@ -40,6 +41,8 @@ $(OWN_LOGO): res/artswap-logo.png | $(OUT)
 	cd res && xxd -i artswap-logo.png > $@
 
 # ---- the payload ----
+# its startup code, which must know the console's firmware: PS5_PAYLOAD_CRT in place of the SDK's own
+CRT := $(if $(PS5_PAYLOAD_CRT),--start-no-unused-arguments -nostartfiles --end-no-unused-arguments $(PS5_PAYLOAD_CRT))
 $(OUT)/%.o: src/%.c $(HEADERS) | $(OUT)
 	$(CC) -std=gnu11 -O2 -g $(WARN) -I$(OUT) -c -o $@ $<
 $(OUT)/logo.o: $(OWN_LOGO)
@@ -51,8 +54,8 @@ $(OUT)/stb_impl.o: src/stb_impl.c | $(OUT)
 	$(CC) -std=gnu11 -O2 -w -c -o $@ $<
 
 PS5_OBJECTS := $(patsubst src/%.c,$(OUT)/%.o,$(SOURCES) src/http_ps5.c src/stb_impl.c) $(OUT)/cJSON.o $(OUT)/sqlite3.o
-$(OUT)/artswapd.elf: $(PS5_OBJECTS)
-	$(CC) -o $@ $^ -lpthread
+$(OUT)/artswapd.elf: $(PS5_OBJECTS) $(PS5_PAYLOAD_CRT)
+	$(CC) $(CRT) -o $@ $(PS5_OBJECTS) -lpthread
 
 # ---- the network test payload (helper/tests/nettest.c) ----
 NET_OBJECTS := $(OUT)/util.o $(OUT)/http_ps5.o $(OUT)/config.o
